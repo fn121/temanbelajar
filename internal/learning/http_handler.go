@@ -1,10 +1,16 @@
 package learning
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+
+	"github.com/fn121/temanbelajar/internal/learning/generated/apigen"
 )
+
+// Pastikan Handler mengimplementasikan StrictServerInterface dari apigen
+var _ apigen.StrictServerInterface = (*Handler)(nil)
 
 type Handler struct {
 	svc *Service
@@ -15,60 +21,81 @@ func NewHandler(svc *Service) *Handler {
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/practice/next", h.handleNext)
-	mux.HandleFunc("POST /api/practice/submit", h.handleSubmit)
+	opts := apigen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			writeJSONError(w, http.StatusBadRequest, "invalid json body")
+		},
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			writeJSONError(w, http.StatusInternalServerError, "internal server error")
+		},
+	}
+
+	strictHandler := apigen.NewStrictHandlerWithOptions(h, nil, opts)
+	apigen.HandlerFromMux(strictHandler, mux)
 }
 
-type submitRequest struct {
-	StudentID  string     `json:"student_id"`
-	TemplateID TemplateID `json:"template_id"`
-	Seed       Seed       `json:"seed"`
-	Selected   string     `json:"selected"`
-}
-
-type errorResponse struct {
-	Error string `json:"error"`
-}
-
-func (h *Handler) handleNext(w http.ResponseWriter, r *http.Request) {
-	studentID := r.URL.Query().Get("student_id")
-	q, err := h.svc.NextQuestion(r.Context(), studentID)
+// GetNextQuestion mengimplementasikan GET /api/practice/next
+func (h *Handler) GetNextQuestion(ctx context.Context, request apigen.GetNextQuestionRequestObject) (apigen.GetNextQuestionResponseObject, error) {
+	q, err := h.svc.NextQuestion(ctx, request.Params.StudentId)
 	if err != nil {
-		writeServiceError(w, err)
-		return
+		if isBadRequestError(err) {
+			return apigen.GetNextQuestion400JSONResponse{Error: err.Error()}, nil
+		}
+		return apigen.GetNextQuestion500JSONResponse{Error: "internal server error"}, nil
 	}
-	writeJSON(w, http.StatusOK, q)
+
+	return apigen.GetNextQuestion200JSONResponse{
+		TemplateId: string(q.TemplateID),
+		KcId:       string(q.KCID),
+		Seed:       int64(q.Seed),
+		Prompt:     q.Prompt,
+		Options:    q.Options,
+	}, nil
 }
 
-func (h *Handler) handleSubmit(w http.ResponseWriter, r *http.Request) {
-	var req submitRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid json body"})
-		return
+// SubmitAnswer mengimplementasikan POST /api/practice/submit
+func (h *Handler) SubmitAnswer(ctx context.Context, request apigen.SubmitAnswerRequestObject) (apigen.SubmitAnswerResponseObject, error) {
+	if request.Body == nil {
+		return apigen.SubmitAnswer400JSONResponse{Error: "invalid json body"}, nil
 	}
 
-	res, err := h.svc.SubmitAnswer(r.Context(), req.StudentID, req.TemplateID, req.Seed, req.Selected)
+	res, err := h.svc.SubmitAnswer(
+		ctx,
+		request.Body.StudentId,
+		TemplateID(request.Body.TemplateId),
+		Seed(request.Body.Seed),
+		request.Body.Selected,
+	)
 	if err != nil {
-		writeServiceError(w, err)
-		return
+		if isBadRequestError(err) {
+			return apigen.SubmitAnswer400JSONResponse{Error: err.Error()}, nil
+		}
+		return apigen.SubmitAnswer500JSONResponse{Error: "internal server error"}, nil
 	}
-	writeJSON(w, http.StatusOK, res)
+
+	return apigen.SubmitAnswer200JSONResponse{
+		IsCorrect:     res.IsCorrect,
+		CorrectAnswer: res.CorrectAnswer,
+		Steps:         res.Steps,
+		Mastery: apigen.MasteryState{
+			StudentID:     res.Mastery.StudentID,
+			KCID:          string(res.Mastery.KCID),
+			Streak:        res.Mastery.Streak,
+			Mastered:      res.Mastery.Mastered,
+			TotalAttempts: res.Mastery.TotalAttempts,
+		},
+	}, nil
 }
 
-func writeServiceError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, ErrEmptyStudentID),
-		errors.Is(err, ErrEmptySelection),
-		errors.Is(err, ErrInvalidSeed),
-		errors.Is(err, ErrUnknownTemplate):
-		writeJSON(w, http.StatusBadRequest, errorResponse{Error: err.Error()})
-	default:
-		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error"})
-	}
+func isBadRequestError(err error) bool {
+	return errors.Is(err, ErrEmptyStudentID) ||
+		errors.Is(err, ErrEmptySelection) ||
+		errors.Is(err, ErrInvalidSeed) ||
+		errors.Is(err, ErrUnknownTemplate)
 }
 
-func writeJSON(w http.ResponseWriter, status int, payload any) {
+func writeJSONError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(payload)
+	_ = json.NewEncoder(w).Encode(apigen.ErrorResponse{Error: msg})
 }

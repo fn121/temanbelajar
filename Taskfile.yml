@@ -53,3 +53,13 @@ tasks:
       - goose -dir {{.MIGRATION_DIR}} {{.DB_DRIVER}} "{{.DATABASE_URL}}" status
     requires:
       vars: [DATABASE_URL]
+
+  gen:openapi:
+    desc: Generate Go server interface & models dari spesifikasi OpenAPI
+    cmds:
+      - go tool oapi-codegen -config internal/learning/oapi-codegen.yaml api/openapi.yaml
+    sources:
+      - api/openapi.yaml
+      - internal/learning/oapi-codegen.yaml
+    generates:
+      - internal/learning/openapi.gen.go
