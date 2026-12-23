@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+# Memuat variabel dari file .env secara otomatis
+dotenv: [".env"]
+
+vars:
+  MIGRATION_DIR: db/migrations
+  DB_DRIVER: postgres
+
+tasks:
+  migrate:create:
+    desc: Membuat file migrasi SQL baru (Contoh task migrate:create NAME=create_learning_tables)
+    cmds:
+      - mkdir -p {{.MIGRATION_DIR}}
+      - goose -dir {{.MIGRATION_DIR}} create {{.NAME}} sql
+    requires:
+      vars: [NAME]
+
+  migrate:up:
+    desc: Menjalankan semua migrasi yang tertunda (up)
+    cmds:
+      - goose -dir {{.MIGRATION_DIR}} {{.DB_DRIVER}} "{{.DATABASE_URL}}" up
+    requires:
+      vars: [DATABASE_URL]
+
+  migrate:up-by-one:
+    desc: Menjalankan 1 migrasi berikutnya secara bertahap
+    cmds:
+      - goose -dir {{.MIGRATION_DIR}} {{.DB_DRIVER}} "{{.DATABASE_URL}}" up-by-one
+    requires:
+      vars: [DATABASE_URL]
+
+  migrate:down:
+    desc: Membatalkan (rollback) 1 migrasi terakhir
+    cmds:
+      - goose -dir {{.MIGRATION_DIR}} {{.DB_DRIVER}} "{{.DATABASE_URL}}" down
+    requires:
+      vars: [DATABASE_URL]
+
+  migrate:reset:
+    desc: Membatalkan semua migrasi (hati-hati, menghapus data!)
+    prompt: Apakah kamu yakin ingin me-reset seluruh database?
+    cmds:
+      - goose -dir {{.MIGRATION_DIR}} {{.DB_DRIVER}} "{{.DATABASE_URL}}" reset
+    requires:
+      vars: [DATABASE_URL]
+
+  migrate:status:
+    desc: Mengecek status migrasi saat ini
+    cmds:
+      - goose -dir {{.MIGRATION_DIR}} {{.DB_DRIVER}} "{{.DATABASE_URL}}" status
+    requires:
+      vars: [DATABASE_URL]
