@@ -1,0 +1,230 @@
+openapi: 3.1.0
+info:
+  title: Learning Practice API
+  description: API untuk mengambil soal latihan dan mengirimkan jawaban siswa.
+  version: 1.0.0
+  license:
+    name: Apache 2.0
+    url: https://apache.org
+
+servers:
+  - url: "{protocol}://{host}:{port}"
+    description: API Server
+    variables:
+      protocol:
+        default: http
+        enum:
+          - http
+          - https
+      host:
+        default: localhost
+      port:
+        default: "8080"
+
+tags:
+  - name: Practice
+    description: Operasi latihan soal dan evaluasi jawaban
+
+security: []
+paths:
+  /api/practice/next:
+    get:
+      tags:
+        - Practice
+      summary: Ambil soal latihan berikutnya
+      operationId: getNextQuestion
+      parameters:
+        - name: student_id
+          in: query
+          required: true
+          description: ID unik siswa
+          schema:
+            type: string
+            minLength: 1
+            example: "student-123"
+      responses:
+        "200":
+          description: Soal berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionDTO"
+        "400":
+          description: Parameter student_id kosong atau tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "student id is required"
+        "500":
+          description: Terjadi kesalahan internal server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "internal server error"
+
+  /api/practice/submit:
+    post:
+      tags:
+        - Practice
+      summary: Kirim jawaban latihan
+      operationId: submitAnswer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitRequest"
+      responses:
+        "200":
+          description: Jawaban berhasil dievaluasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmitResult"
+        "400":
+          description: Payload JSON tidak valid atau validasi gagal (student_id, template_id, seed, atau selected)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidJson:
+                  value:
+                    error: "invalid json body"
+                emptyStudentID:
+                  value:
+                    error: "student id is required"
+                emptySelection:
+                  value:
+                    error: "selected answer is required"
+                invalidSeed:
+                  value:
+                    error: "seed must be non-zero"
+                unknownTemplate:
+                  value:
+                    error: "unknown template"
+        "500":
+          description: Terjadi kesalahan internal server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "internal server error"
+
+components:
+  schemas:
+    SubmitRequest:
+      type: object
+      required:
+        - student_id
+        - template_id
+        - seed
+        - selected
+      properties:
+        student_id:
+          type: string
+          minLength: 1
+          example: "student-123"
+        template_id:
+          type: string
+          minLength: 1
+          example: "tpl_exp_01"
+        seed:
+          type: integer
+          format: int64
+          example: 42
+        selected:
+          type: string
+          minLength: 1
+          example: "x^5"
+
+    QuestionDTO:
+      type: object
+      required:
+        - template_id
+        - kc_id
+        - seed
+        - prompt
+        - options
+      properties:
+        template_id:
+          type: string
+          example: "tpl_exp_01"
+        kc_id:
+          type: string
+          example: "KC_EXP_PROD"
+        seed:
+          type: integer
+          format: int64
+          example: 42
+        prompt:
+          type: string
+          example: "Sederhanakan bentuk eksponen: x^2 * x^3"
+        options:
+          type: array
+          items:
+            type: string
+          example:
+            - "x^5"
+            - "x^6"
+            - "2x^5"
+            - "x"
+
+    MasteryState:
+      type: object
+      required:
+        - StudentID
+        - KCID
+        - Streak
+        - Mastered
+        - TotalAttempts
+      properties:
+        StudentID:
+          type: string
+          example: "student-123"
+        KCID:
+          type: string
+          example: "KC_EXP_PROD"
+        Streak:
+          type: integer
+          example: 3
+        Mastered:
+          type: boolean
+          example: false
+        TotalAttempts:
+          type: integer
+          example: 5
+
+    SubmitResult:
+      type: object
+      required:
+        - is_correct
+        - correct_answer
+        - steps
+        - mastery
+      properties:
+        is_correct:
+          type: boolean
+          example: true
+        correct_answer:
+          type: string
+          example: "x^5"
+        steps:
+          type: string
+          example: "Gunakan sifat perkalian eksponen: a^m * a^n = a^(m+n). Maka x^2 * x^3 = x^(2+3) = x^5."
+        mastery:
+          $ref: "#/components/schemas/MasteryState"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: "invalid json body"
