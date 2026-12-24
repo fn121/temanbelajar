@@ -2,8 +2,11 @@ services:
   app:
     build:
       context: .
+      dockerfile: Dockerfile.dev
     container_name: teman_belajar
     hostname: app
+    volumes:
+      - ./:/app
     networks:
       - main_net
     ports:
