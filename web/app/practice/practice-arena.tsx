@@ -25,6 +25,7 @@ import {
   ArrowRight,
   Loader2,
 } from "lucide-react";
+import { MathText } from "./math-text";
 
 interface PracticeArenaProps {
   studentId: string;
@@ -133,8 +134,8 @@ export function PracticeArena({
               ID: {question.template_id} #{question.seed}
             </span>
           </div>
-          <CardTitle className="text-xl leading-relaxed">
-            {question.prompt}
+          <CardTitle className="text-xl leading-relaxed font-normal">
+            <MathText text={question.prompt} />
           </CardTitle>
         </CardHeader>
 
@@ -180,7 +181,10 @@ export function PracticeArena({
                   <span className="mr-3 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold">
                     {String.fromCharCode(65 + index)}
                   </span>
-                  <span className="wrap-break-word">{option}</span>
+                  {/* <span className="wrap-break-word">{option}</span> */}
+                  <span className="text-base">
+                    <MathText text={option} pure />
+                  </span>
                 </Button>
               );
             })}
@@ -209,12 +213,17 @@ export function PracticeArena({
                 <XCircle className="h-4 w-4 text-destructive" />
               )}
               <AlertTitle className="font-semibold">
-                {result.is_correct
-                  ? "Jawaban Benar!"
-                  : `Kurang Tepat — Jawaban benar: ${result.correct_answer}`}
+                {result.is_correct ? (
+                  "Jawaban Benar!"
+                ) : (
+                  <>
+                    Kurang Tepat — Jawaban benar:{" "}
+                    <MathText text={result.correct_answer} pure />
+                  </>
+                )}
               </AlertTitle>
               <AlertDescription className="mt-2 whitespace-pre-line text-sm leading-relaxed text-foreground/90">
-                {result.steps}
+                <MathText text={result.steps} />
               </AlertDescription>
             </Alert>
           )}
