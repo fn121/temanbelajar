@@ -16,14 +16,16 @@ func NewService(store Store) *Service {
 	return &Service{store: store}
 }
 
+const maxSafeJSInt = 1<<53 - 1 // 9007199254740991
 func nextCryptoSeed() (Seed, error) {
 	var b [8]byte
 	for {
 		if _, err := rand.Read(b[:]); err != nil {
 			return 0, err
 		}
-		v := int64(binary.LittleEndian.Uint64(b[:]))
-		if v != 0 {
+		// Masking ke 53-bit agar aman untuk JSON / JavaScript Number
+		v := int64(binary.LittleEndian.Uint64(b[:]) & maxSafeJSInt)
+		if v > 0 {
 			return Seed(v), nil
 		}
 	}
