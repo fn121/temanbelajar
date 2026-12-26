@@ -29,6 +29,10 @@ resource "google_project_service" "apis" {
     "cloudresourcemanager",
     "run",
     "artifactregistry",
+
+    # wif
+    "iam",           
+    "iamcredentials",
   ])
 
   project            = google_project.main.project_id
