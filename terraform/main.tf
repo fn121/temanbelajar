@@ -1,0 +1,93 @@
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = "~> 8.12"
+    }
+  }
+}
+
+provider "google" {
+  project = var.project_id
+  region  = var.region
+}
+
+
+resource "google_project" "main" {
+  name            = var.project_id
+  project_id      = var.project_id
+  billing_account = var.billing_account_id
+  deletion_policy = "DELETE"
+}
+
+# 1. Aktifkan API GCP yang dibutuhkan
+resource "google_project_service" "apis" {
+  for_each = toset([
+    "serviceusage",
+    "cloudresourcemanager",
+    "run",
+    "artifactregistry",
+  ])
+
+  project            = google_project.main.project_id
+  service            = "${each.value}.googleapis.com"
+  disable_on_destroy = false
+}
+
+# 2. Artifact Registry untuk menyimpan Docker image server & frontend
+resource "google_artifact_registry_repository" "docker_repo" {
+  location      = var.region
+  repository_id = "app-repo"
+  description   = "Docker repository untuk server dan frontend"
+  format        = "DOCKER"
+
+  depends_on = [google_project_service.apis]
+}
+
+# 3. Deploy Server (Backend)
+module "server" {
+  source       = "./modules/cloud-run"
+  service_name = "server"
+  region       = var.region
+  port         = 8080
+
+  env_vars = {
+    NODE_ENV = "production"
+  }
+
+  # Buka komentar di bawah jika sudah membuat secret di Secret Manager
+  # secret_env_vars = {
+  #   DATABASE_URL = "nama-secret-db-kamu"
+  # }
+
+  depends_on = [google_project_service.apis]
+}
+
+# 4. Deploy Frontend
+module "frontend" {
+  source       = "./modules/cloud-run"
+  service_name = "frontend"
+  region       = var.region
+  port         = 3000 # Umumnya 3000 (Next.js/Node) atau 80 (Nginx/Vite)
+
+  env_vars = {
+    NEXT_PUBLIC_API_URL = module.server.uri
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# 5. Outputs
+output "artifact_registry_url" {
+  value = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.docker_repo.repository_id}"
+}
+
+output "server_url" {
+  value = module.server.uri
+}
+
+output "frontend_url" {
+  value = module.frontend.uri
+}
