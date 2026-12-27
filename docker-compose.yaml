@@ -19,6 +19,26 @@ services:
       db:
         condition: service_healthy
 
+  web:
+    build:
+      context: ./web # Sesuaikan jika nama foldernya berbeda (misal: ./web)
+      dockerfile: Dockerfile.dev
+    container_name: teman_belajar_fe
+    hostname: web
+    volumes:
+      - ./web:/app # Mount kode lokal untuk hot-reload
+      - /app/node_modules # Anonymous volume agar node_modules container tidak tertimpa host
+      - /app/.next # Anonymous volume agar cache build tidak bentrok
+    networks:
+      - main_net
+    ports:
+      - "3000:3000"
+    environment:
+      - API_URL=http://app:8080
+      - WATCHPACK_POLLING=true
+    depends_on:
+      - app
+
   db:
     image: postgres:17-trixie
     restart: unless-stopped
