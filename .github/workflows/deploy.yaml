@@ -25,7 +25,7 @@ jobs:
             dockerfile: ./Dockerfile.prod
           - service: frontend
             context: ./web # Sesuaikan dengan folder Dockerfile web
-            dockerfile: ./web/Dockerfile
+            dockerfile: ./web/Dockerfile.prod
 
     steps:
       - name: Checkout Kode
