@@ -1,6 +1,9 @@
 import type { CreateClientConfig } from "./client/client.gen";
 
+const apiUrl = process.env.API_URL;
+if (!apiUrl) throw new Error("missing API_URL env");
+
 export const createClientConfig: CreateClientConfig = (config) => ({
   ...config,
-  baseUrl: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080",
+  baseUrl: apiUrl,
 });
