@@ -78,3 +78,9 @@ tasks:
     cmds:
       - task: gen:openapi
       - docker compose -f docker-compose.prod.yaml up --build -d
+
+  terraform:apply:prod:
+    desc: apply terraform
+    dot_env: [".env.prod"]
+    cmds:
+      - cd terraform && terraform apply

@@ -34,13 +34,18 @@ resource "google_iam_workload_identity_pool_provider" "github_provider" {
   display_name                       = "GitHub Provider"
   project                            = google_project.main.project_id
 
-  attribute_mapping = {
+   attribute_mapping = {
     "google.subject"       = "assertion.sub"
     "attribute.actor"      = "assertion.actor"
+    "attribute.aud"        = "assertion.aud"
     "attribute.repository" = "assertion.repository"
   }
 
-  attribute_condition = "assertion.repository == 'fn121/temanbelajar'"
+  attribute_condition = <<EOT
+    attribute.repository == "fn121/temanbelajar" &&
+    assertion.ref == "refs/heads/main" &&
+    assertion.ref_type == "branch"
+EOT
 
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"

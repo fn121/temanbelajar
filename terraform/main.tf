@@ -6,6 +6,11 @@ terraform {
       source  = "hashicorp/google"
       version = "~> 8.12"
     }
+
+    neon = {
+      source  = "kislerdm/neon"
+      version = "~> 0.18.0"
+    }
   }
 }
 
@@ -33,6 +38,7 @@ resource "google_project_service" "apis" {
     # wif
     "iam",           
     "iamcredentials",
+    "sts",
   ])
 
   project            = google_project.main.project_id
