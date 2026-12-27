@@ -16,6 +16,8 @@ jobs:
     permissions:
       contents: read
       id-token: write # Wajib ada untuk autentikasi WIF
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
     strategy:
       matrix:
@@ -23,6 +25,7 @@ jobs:
           - service: server
             context: . # Sesuaikan dengan folder Dockerfile backend
             dockerfile: ./Dockerfile.prod
+
           - service: frontend
             context: ./web # Sesuaikan dengan folder Dockerfile web
             dockerfile: ./web/Dockerfile.prod
@@ -46,9 +49,21 @@ jobs:
           docker build -t "$IMAGE_URI" -f ${{ matrix.dockerfile }} ${{ matrix.context }}
           docker push "$IMAGE_URI"
 
-      - name: Deploy ke Cloud Run
+      - name: Deploy Backend ke Cloud Run
+        if: matrix.service != 'frontend-service'
         uses: google-github-actions/deploy-cloudrun@v2
         with:
-          service: ${{ matrix.service }} # Harus sama persis dengan nama service di Terraform
+          service: ${{ matrix.service }}
+          region: ${{ env.REGION }}
+          image: ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.REPO_NAME }}/${{ matrix.service }}:${{ github.sha }}
+          env_vars_update_strategy: merge
+          env_vars: |
+            DATABASE_URL=${{ secrets.DATABASE_URL }}
+
+      - name: Deploy Frontend ke Cloud Run
+        if: matrix.service == 'frontend-service'
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ matrix.service }}
           region: ${{ env.REGION }}
           image: ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.REPO_NAME }}/${{ matrix.service }}:${{ github.sha }}
