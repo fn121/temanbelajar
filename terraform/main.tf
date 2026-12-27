@@ -77,7 +77,7 @@ module "frontend" {
   port         = 3000 # Umumnya 3000 (Next.js/Node) atau 80 (Nginx/Vite)
 
   env_vars = {
-    NEXT_PUBLIC_API_URL = module.server.uri
+    API_URL = module.server.uri
   }
 
   depends_on = [google_project_service.apis]
