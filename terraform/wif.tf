@@ -40,12 +40,15 @@ resource "google_iam_workload_identity_pool_provider" "github_provider" {
     "attribute.repository" = "assertion.repository"
   }
 
-  # Keamanan: Hanya izinkan repo fn121/temanbelajar yang bisa login
   attribute_condition = "assertion.repository == 'fn121/temanbelajar'"
 
   oidc {
-    issuer_uri = "https://githubusercontent.com"
+    issuer_uri = "https://token.actions.githubusercontent.com"
   }
+
+  depends_on = [
+    google_project_service.apis
+  ]
 }
 
 # 5. Hubungkan Repo GitHub dengan Service Account
@@ -53,4 +56,14 @@ resource "google_service_account_iam_member" "wif_bind" {
   service_account_id = google_service_account.github_actions.name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github_pool.name}/attribute.repository/fn121/temanbelajar"
+}
+
+output "wif_provider" {
+  description = "Copy nilai ini ke GitHub Secret: WIF_PROVIDER"
+  value       = google_iam_workload_identity_pool_provider.github_provider.name
+}
+
+output "gcp_sa_email" {
+  description = "Copy nilai ini ke GitHub Secret: GCP_SA_EMAIL"
+  value       = google_service_account.github_actions.email
 }
