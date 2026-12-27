@@ -55,6 +55,11 @@ tasks:
       vars: [DATABASE_URL]
 
   gen:openapi:
+    desc: generate interface for frontend and backend based on openapi
+    cmds:
+      - task: gen:openapi:be
+      - task: gen:openapi:fe
+  gen:openapi:be:
     desc: Generate Go server interface & models dari spesifikasi OpenAPI
     cmds:
       - go tool oapi-codegen -config internal/learning/oapi-codegen.yaml api/openapi.yaml
@@ -63,3 +68,13 @@ tasks:
       - internal/learning/oapi-codegen.yaml
     generates:
       - internal/learning/openapi.gen.go
+  gen:openapi:fe:
+    desc: Generate frontend code for access server based on openapi
+    cmds:
+      - cd web && pnpm run openapi-ts
+
+  compose:prod:
+    desc: run compose in production mode
+    cmds:
+      - task: gen:openapi
+      - docker compose -f docker-compose.prod.yaml up --build -d
