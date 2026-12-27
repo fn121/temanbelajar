@@ -1,0 +1,27 @@
+# --- Stage 1: Builder ---
+FROM golang:1.26.4-trixie AS builder
+
+WORKDIR /app
+
+# Cache dependencies
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source code dan compile binary
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /app/server ./cmd/api/main.go
+
+# --- Stage 2: Runtime ---
+FROM gcr.io/distroless/static-debian12:nonroot
+
+WORKDIR /app
+
+# Copy binary dari tahap builder
+COPY --from=builder /app/server /app/server
+
+# Jalankan sebagai non-root user
+USER nonroot:nonroot
+
+EXPOSE 8080
+
+CMD ["/app/server"]

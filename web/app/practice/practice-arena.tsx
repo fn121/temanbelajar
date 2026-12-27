@@ -1,12 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import {
-  getNextQuestion,
-  QuestionDto as QuestionDTO,
-  submitAnswer,
-  type SubmitResult,
-} from "@/client"; // Sesuaikan path output hey-api kamu
+import { useState, useTransition } from "react";
+import type { QuestionDto as QuestionDTO, SubmitResult } from "@/client";
 import {
   Card,
   CardContent,
@@ -26,6 +21,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { MathText } from "./math-text";
+import { getNextQuestionAction, submitAnswerAction } from "./actions";
 
 interface PracticeArenaProps {
   studentId: string;
@@ -39,64 +35,48 @@ export function PracticeArena({
   const [question, setQuestion] = useState<QuestionDTO>(initialQuestion);
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isLoadingNext, setIsLoadingNext] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = async () => {
-    if (!selected) return;
+  const [isSubmitting, startSubmitTransition] = useTransition();
+  const [isLoadingNext, startNextTransition] = useTransition();
 
-    setIsSubmitting(true);
+  const handleSubmit = () => {
+    if (!selected) return;
     setErrorMsg(null);
 
-    try {
-      const { data, error } = await submitAnswer({
-        body: {
-          student_id: studentId,
-          template_id: question.template_id,
-          seed: question.seed,
-          selected,
-        },
+    startSubmitTransition(async () => {
+      const res = await submitAnswerAction({
+        studentId,
+        templateId: question.template_id,
+        seed: question.seed,
+        selected,
       });
 
-      if (error || !data) {
-        setErrorMsg(
-          (error as { error?: string })?.error || "Gagal mengirim jawaban.",
-        );
+      if (res.error || !res.data) {
+        setErrorMsg(res.error || "Gagal mengirim jawaban.");
         return;
       }
 
-      setResult(data);
-    } catch {
-      setErrorMsg("Terjadi kesalahan jaringan saat mengirim jawaban.");
-    } finally {
-      setIsSubmitting(false);
-    }
+      setResult(res.data);
+    });
   };
 
-  const handleNextQuestion = async () => {
-    setIsLoadingNext(true);
+  const handleNextQuestion = () => {
     setErrorMsg(null);
 
-    try {
-      const { data, error } = await getNextQuestion({
-        query: { student_id: studentId },
-      });
+    startNextTransition(async () => {
+      const res = await getNextQuestionAction(studentId);
 
-      if (error || !data) {
-        setErrorMsg("Gagal mengambil soal berikutnya.");
+      if (res.error || !res.data) {
+        setErrorMsg(res.error || "Gagal mengambil soal berikutnya.");
         return;
       }
 
       // Reset state untuk soal baru
-      setQuestion(data);
+      setQuestion(res.data);
       setSelected(null);
       setResult(null);
-    } catch {
-      setErrorMsg("Terjadi kesalahan jaringan saat memuat soal.");
-    } finally {
-      setIsLoadingNext(false);
-    }
+    });
   };
 
   return (
@@ -181,7 +161,6 @@ export function PracticeArena({
                   <span className="mr-3 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold">
                     {String.fromCharCode(65 + index)}
                   </span>
-                  {/* <span className="wrap-break-word">{option}</span> */}
                   <span className="text-base">
                     <MathText text={option} pure />
                   </span>

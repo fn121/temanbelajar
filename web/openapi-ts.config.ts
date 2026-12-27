@@ -10,7 +10,7 @@ export default defineConfig({
     "@hey-api/sdk",
     {
       name: "@hey-api/client-next",
-      runtimeConfigPath: "./hey-api.ts", // menghubungkan config runtime custom
+      runtimeConfigPath: "./hey-api",
     },
   ],
 });
