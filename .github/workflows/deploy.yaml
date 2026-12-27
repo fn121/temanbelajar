@@ -8,7 +8,7 @@ on:
 
 env:
   REGION: us-east1 # Sesuaikan dengan region Terraform kamu
-  REPO_NAME: docker_repo # Sesuaikan dengan nama Artifact Registry di Terraform
+  REPO_NAME: app-repo # Sesuaikan dengan nama Artifact Registry di Terraform
 
 jobs:
   deploy:

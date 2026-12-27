@@ -19,7 +19,7 @@ resource "google_project" "main" {
   name            = var.project_id
   project_id      = var.project_id
   billing_account = var.billing_account_id
-  deletion_policy = "DELETE"
+  deletion_policy = "PREVENT"
 }
 
 # 1. Aktifkan API GCP yang dibutuhkan
