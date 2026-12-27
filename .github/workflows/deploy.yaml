@@ -1,0 +1,54 @@
+name: Build and Deploy to Cloud Run
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  REGION: us-east1 # Sesuaikan dengan region Terraform kamu
+  REPO_NAME: docker_repo # Sesuaikan dengan nama Artifact Registry di Terraform
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Wajib ada untuk autentikasi WIF
+
+    strategy:
+      matrix:
+        include:
+          - service: server
+            context: . # Sesuaikan dengan folder Dockerfile backend
+            dockerfile: ./Dockerfile.prod
+          - service: frontend
+            context: ./web # Sesuaikan dengan folder Dockerfile web
+            dockerfile: ./web/Dockerfile
+
+    steps:
+      - name: Checkout Kode
+        uses: actions/checkout@v4
+
+      - name: Autentikasi ke Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SA_EMAIL }}
+
+      - name: Login Docker ke Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build & Push Docker Image
+        run: |
+          IMAGE_URI="${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.REPO_NAME }}/${{ matrix.service }}:${{ github.sha }}"
+          docker build -t "$IMAGE_URI" -f ${{ matrix.dockerfile }} ${{ matrix.context }}
+          docker push "$IMAGE_URI"
+
+      - name: Deploy ke Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ matrix.service }} # Harus sama persis dengan nama service di Terraform
+          region: ${{ env.REGION }}
+          image: ${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.REPO_NAME }}/${{ matrix.service }}:${{ github.sha }}
