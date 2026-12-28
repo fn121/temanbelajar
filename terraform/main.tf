@@ -53,6 +53,27 @@ resource "google_artifact_registry_repository" "docker_repo" {
   description   = "Docker repository untuk server dan frontend"
   format        = "DOCKER"
 
+   # WAJIB false agar GCP benar-benar menghapus image (bukan sekadar simulasi)
+  cleanup_policy_dry_run = false
+
+  # 1. Policy Hapus: Sapu bersih semua image (baik yang ada tag maupun untagged)
+  cleanup_policies {
+    id     = "delete-all-images"
+    action = "DELETE"
+    condition {
+      tag_state = "ANY"
+    }
+  }
+
+  # 2. Policy Simpan: Kecualikan N versi terbaru per package/service agar tidak ikut terhapus
+  cleanup_policies {
+    id     = "keep-latest-versions"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 2 # Cukup simpan 2 versi terbaru (aktif + 1 cadangan rollback)
+    }
+  }
+
   depends_on = [google_project_service.apis]
 }
 
@@ -65,6 +86,8 @@ module "server" {
 
   env_vars = {
     NODE_ENV = "production"
+    DATABASE_URL = var.database_url
+
   }
 
   # Buka komentar di bawah jika sudah membuat secret di Secret Manager

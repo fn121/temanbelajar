@@ -1,5 +1,5 @@
 resource "google_cloud_run_v2_service" "this" {
-  name     = "${var.service_name}-service"
+  name     = "${var.service_name}"
   location = var.region
   ingress  = "INGRESS_TRAFFIC_ALL"
 

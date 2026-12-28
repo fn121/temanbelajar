@@ -12,3 +12,8 @@ variable "region" {
   type    = string
   default = "asia-southeast2" # Jakarta
 }
+
+variable "database_url" {
+  type = string
+  sensitive = true
+}
