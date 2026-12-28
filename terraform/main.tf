@@ -86,6 +86,8 @@ module "server" {
 
   env_vars = {
     NODE_ENV = "production"
+    DATABASE_URL = var.database_url
+
   }
 
   # Buka komentar di bawah jika sudah membuat secret di Secret Manager
